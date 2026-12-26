@@ -101,8 +101,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          SYNC_BRANCH="framework-sync/$(date +'%Y-%m-%d-%H%M')"
-          git checkout -b "$SYNC_BRANCH"
+          SYNC_BRANCH="framework-sync"
+    
+           git checkout -b "$SYNC_BRANCH"
 
           git add commands/ agents/ .claude-plugin/plugin.json
 
@@ -112,7 +113,7 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "chore: automated sync from framework [${{ steps.check-updates.outputs.framework-head }}]"
-            git push origin "$SYNC_BRANCH"
+            git push --force origin "$SYNC_BRANCH"
             echo "has-changes=true" >> $GITHUB_OUTPUT
             echo "sync-branch=$SYNC_BRANCH" >> $GITHUB_OUTPUT
           else
@@ -126,6 +127,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          EXISTING_PR=$(gh pr list --head "${{ steps.commit-changes.outputs.sync-branch }}" --state open --json number --jq '.[0].number // empty')
+           if [ -n "$EXISTING_PR" ]; then
+           echo "Updating existing framework sync PR #$EXISTING_PR instead of opening a duplicate"
+            gh pr edit "$EXISTING_PR" --title "chore: framework sync ${{ steps.check-updates.outputs.framework-head }}"
+           exit 0
+            fi
           gh pr create \
             --title "chore: framework sync ${{ steps.check-updates.outputs.framework-head }}" \
             --body "## Automated Framework Sync
